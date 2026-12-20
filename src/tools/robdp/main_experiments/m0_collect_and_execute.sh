@@ -18,7 +18,7 @@ workloads=("$@")
 per=${PER:-}
 native=${NATIVE:-0}
 
-busy=$(ps -eo pid=,args= | grep -E 'gen_real_error_pqo|run_error_profile|plan_collect|plan_run|env_collect|run_unique|collect_plans\.py|execute_plans\.py' \
+busy=$(ps -eo pid=,args= | grep -E 'gen_real_error_pqo|run_error_profile|plan_collect|plan_run|env_collect|run_unique|collect_plans\.py|execute_plans\.py|collect_envelopes\.py' \
   | grep -v -e grep -e "^ *$$ " || true)
 if [ -n "$busy" ]; then
   echo "something else is using the database; wait for it to finish:"

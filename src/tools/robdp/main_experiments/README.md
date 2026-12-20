@@ -11,6 +11,8 @@ call with fixed settings.
 | `collect_plans.py` | step 1: one planner's plans for one workload, into the plan dict |
 | `execute_plans.py` | step 2: execute the plan dict's plans on m0; `--status`, `--report` |
 | `m0_collect_and_execute.sh` | m0 (stock, no envelope): step 1 and step 2 for each workload |
+| `collect_envelopes.py` | step 0 for m8: the envelope of every test query, saved as files that step 1 loads |
+| `m8_collect_envelopes.sh` | m8's envelopes for each workload |
 | `stats_check.py` | the database statistics must be the error profiles' (no ANALYZE since) |
 
 ## Workloads
@@ -43,6 +45,7 @@ Each workload has its own directory: the query names are the same in every workl
   workload.json, stats_fingerprint.txt
   conf/                      postgresql.paper.conf (copy), m0.conf (what the server ran)
   plans/m0/                  hints.jsonl (per query: hint, shape, plan_ms, cost), plans/<t>/<q>.pg.json, notes.md
+  envelopes/m8/              meta.json (what the envelopes depend on), <t>/<q>.jsonl, index.jsonl (env_ms, same_plan)
   library.json               the plan dict: per query its distinct plans and the planners that picked each
   runs/                      tasks.jsonl, results.jsonl (exec_ms = median, runs, timeout), plans/, notes.md
   logs/                      the driver's logs
@@ -73,8 +76,24 @@ python3 execute_plans.py --workload carver --report --csv ~/experiments/main/imd
 
 `NATIVE=1` also runs m0 without hints (tag `m0.native`), to compare with the hinted m0 plans.
 
+## m8's envelopes on the server
+
+The envelope comes from the rounds (one plain dynamic program per error scenario) and is the
+same for every robust configuration, so it is computed once per query and saved. Same rules as
+for m0: tmux, the database running, nothing else using it (the driver checks; it restarts the
+server with the m8 binaries).
+
+```bash
+PER=2 bash m8_collect_envelopes.sh carver            # pilot: 2 queries per template
+bash m8_collect_envelopes.sh                         # all three workloads, one after the other
+python3 collect_envelopes.py --workload carver --status
+```
+
+Every query must end `ok` with `same_plan` true (the plan with the loaded envelope is the one
+with the rounds). `meta.json` records the binary, conf, parallel setting, profiles and queries;
+m8's plan collection must use the same ones (settings.py), or it stops.
+
 ## Later: robust planners
 
 `collect_plans.py --pg m8 --configs ...` adds a robust planner's plans to the same plan dict,
-and `execute_plans.py` then executes only its new plans. m8 loads the envelope files of
-`case_job/env_collect.py`, which this folder does not wrap yet.
+loading the envelopes above, and `execute_plans.py` then executes only its new plans.
