@@ -4,6 +4,7 @@ experiment's plan dict (EXP/library.json).
     python3 collect_plans.py --workload carver --pg m0                  # stock PostgreSQL
     python3 collect_plans.py --workload carver --pg m0 --per 2          # pilot: testing_0..1
     python3 collect_plans.py --workload carver --pg m0 --status         # what is done, no server
+    python3 collect_plans.py --workload carver --pg m8                  # m8, settings.M8_CONFIGS (60 tags)
 
 --workload: carver, uniform or historical (PAR2QO's cardinality, kepler, csv).  Everything else
 defaults to settings.py: the experiment directory EXP = EXPERIMENTS_HOME/main/imdb-<workload>/,
@@ -26,8 +27,16 @@ Writes into EXP/:
                             members: {"<pg>.<tag>": {plan_ms, cost, ...}}}}}}}; one entry per distinct
                             plan of a query, so a plan several planners pick runs once in step 2
 
-Resumable: a rerun plans only the queries not done (or failed).  m0's only tag is pg.  Other
-options are passed to case_job/plan_collect.py, which does the work.
+m8 (--pg m8): the configurations are --configs, default settings.M8_CONFIGS = paper_off (the
+paper's 5 x 12 grid, robust_keep_features = off).  Only configurations with the switch off are
+accepted (tags ending in _off).  m8 loads the envelope of every query from
+EXP/envelopes/m8/ (collect_envelopes.py, with the same settings): it stops if one is missing or
+was made with other settings, and never runs the envelope rounds itself (--no_envelopes is
+refused).  plan_ms is then the planning time with the envelope loaded; the envelope's own time
+is env_ms in EXP/envelopes/m8/index.jsonl (and in library.json).
+
+Resumable: a rerun plans only the (query, tag)s not done (or failed).  m0's only tag is pg.
+Other options are passed to case_job/plan_collect.py, which does the work.
 """
 import argparse
 import os
@@ -40,7 +49,8 @@ import stats_check
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--workload', required=True, help=', '.join(settings.WORKLOADS))
-    ap.add_argument('--pg', default='m0', help='planner: m0 (stock), later a robust one (with --configs)')
+    ap.add_argument('--pg', default='m0', help='planner: m0 (stock) or m8 (robust, with --configs)')
+    ap.add_argument('--configs', help=f'robust configurations (default {settings.M8_CONFIGS}); not for m0')
     ap.add_argument('--per', type=int, default=settings.PER, help='queries per template: testing_0..per-1')
     ap.add_argument('--templates', default=settings.TEMPLATES)
     ap.add_argument('--skip', default=settings.SKIP)
@@ -57,6 +67,22 @@ def main():
     _, par2qo = settings.workload(args.workload)
     exp = os.path.abspath(os.path.expanduser(args.exp or settings.exp_dir(args.workload)))
     bin_dir = args.bin or settings.install_bin(args.pg)
+    settings.use_case_job()
+    import m1m3  # noqa: E402 (case_job, after use_case_job)
+    configs = []
+    if args.pg == 'm0':
+        if args.configs:
+            sys.exit('m0 has no configurations (its only tag is pg)')
+    else:
+        if '--no_envelopes' in extra:
+            sys.exit('--no_envelopes: m8 must load the envelopes of collect_envelopes.py, not run the rounds')
+        args.configs = args.configs or settings.M8_CONFIGS
+        tags = [t for c in args.configs.split(',') if c for t in m1m3.CONFIG_SETS.get(c, c).split(',')]
+        on = [t for t in tags if m1m3.TAG_GUCS.get(t, {}).get('robust_keep_features') != 'off']
+        if on:
+            sys.exit(f'only robust_keep_features = off is run here; these tags do not set it off: {", ".join(on)}')
+        configs = ['--configs', args.configs]
+        print(f'== {len(tags)} configurations: {", ".join(tags)}')
     print(f'== collect plans: {args.pg} on {args.workload} ({par2qo}) into {exp}')
     if not args.status and not args.skip_stats_check:
         stats_check.check(args.workload, exp, bin_dir)
@@ -65,11 +91,10 @@ def main():
             '--queries', settings.QUERIES, '--pgdata', settings.PGDATA, '--pglog', settings.PGDATA + '.log',
             '--port', str(settings.PORT), '--per', str(args.per), '--templates', args.templates,
             '--skip', args.skip, '--warmup', str(args.plan_warmup), '--plan_repeat', str(args.plan_repeat),
-            '--parallel', str(args.parallel), '--set', args.set, '--bin', bin_dir]
+            '--parallel', str(args.parallel), '--set', args.set, '--bin', bin_dir] + configs
     if args.status:
         argv.append('--status')
     argv += extra
-    settings.use_case_job()
     import plan_collect  # noqa: E402 (case_job, after use_case_job)
     sys.argv = argv
     plan_collect.main()

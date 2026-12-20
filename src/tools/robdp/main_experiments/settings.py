@@ -57,6 +57,11 @@ EXEC_WARMUP = 1
 EXEC_REPEAT = 5
 EXEC_TIMEOUT = '60s'
 
+# m8's configurations: the paper's 5 x 12 grid (main objectives ec, ep, eps, qp, rc; each without
+# diversification and with the 11 diversifications, K = 8), robust_keep_features = off only (60 tags,
+# case_job/m1m3.py PAPER_OFF).  m8 plans with the envelope files of collect_envelopes.py, never the rounds.
+M8_CONFIGS = 'paper_off'
+
 
 def workload(name):
     """(our name, PAR2QO's name) of a workload given by either name"""
@@ -91,7 +96,7 @@ def main():
         print(exp_dir(sys.argv[2]))
         return
     for k in ('ROBDP_HOME', 'EXPERIMENTS_HOME', 'PGDATA', 'QUERIES', 'CONF', 'PARALLEL', 'CONF_OVERRIDES', 'PER',
-              'SKIP', 'PLAN_WARMUP', 'PLAN_REPEAT', 'EXEC_WARMUP', 'EXEC_REPEAT', 'EXEC_TIMEOUT'):
+              'SKIP', 'PLAN_WARMUP', 'PLAN_REPEAT', 'EXEC_WARMUP', 'EXEC_REPEAT', 'EXEC_TIMEOUT', 'M8_CONFIGS'):
         print(f'{k:16} {globals()[k]!r}')
     for ours, theirs in WORKLOADS.items():
         print(f'{ours:10} ({theirs:11}) experiment {exp_dir(ours)}  profiles {profiles_dir(ours)}/{theirs}')

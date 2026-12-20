@@ -131,7 +131,11 @@ for _m, _o in PAPER_MAIN.items():
             TAG_GUCS[f'{_m}_{_k}{_d}_off'] = {'robust_keep_features': 'off'}
 KSWEEP = ','.join(f'{_m}_{_k}{_m}' for _m in ('ec', 'ep', 'eps', 'qp') for _k in SWEEP_K)
 KSWEEP_OFF = ','.join(f'{t}_off' for t in KSWEEP.split(','))
-CONFIG_SETS = {'grid': GRID, 'paper': PAPER, 'paper_all': PAPER_ALL, 'ksweep': KSWEEP, 'ksweep_off': KSWEEP_OFF}
+# --configs paper_off: the paper's 5 x 12 grid with robust_keep_features = off only (60 tags): per main objective
+# <m>_off (no diversification), then <m>_8<d>_off for the 11 diversifications (main experiments, m8)
+PAPER_OFF = ','.join([t for _m in PAPER_MAIN for t in [f'{_m}_off'] + [f'{_m}_8{_d}_off' for _d in PAPER_DV]])
+CONFIG_SETS = {'grid': GRID, 'paper': PAPER, 'paper_all': PAPER_ALL, 'paper_off': PAPER_OFF, 'ksweep': KSWEEP,
+               'ksweep_off': KSWEEP_OFF}
 
 
 def norm(sql):

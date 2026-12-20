@@ -13,6 +13,7 @@ call with fixed settings.
 | `m0_collect_and_execute.sh` | m0 (stock, no envelope): step 1 and step 2 for each workload |
 | `collect_envelopes.py` | step 0 for m8: the envelope of every test query, saved as files that step 1 loads |
 | `m8_collect_envelopes.sh` | m8's envelopes for each workload |
+| `m8_collect_plans.sh` | m8's plans for each workload: the 5 x 12 grid, keep_features off, envelopes loaded |
 | `stats_check.py` | the database statistics must be the error profiles' (no ANALYZE since) |
 
 ## Workloads
@@ -33,6 +34,10 @@ Each workload has its own directory: the query names are the same in every workl
 - Server: the paper's `postgresql.conf` unchanged (`~/experiments/conf/postgresql.paper.conf`):
   parallel 8, shared_buffers 8GB, work_mem 4GB, bitmap/material/memoize/tidscan off, geqo off.
 - Planning time: 1 warm-up EXPLAIN, then the median of 5.
+- m8's configurations (`M8_CONFIGS = paper_off`): the paper's 5 x 12 grid, main objectives
+  ec, ep, eps, qp, rc, each without diversification (`<m>_off`) and with the 11 diversifications
+  ec, ep, eps, qp, rc, sim, ecj, mix, rand, qs, es at K = 8 (`<m>_8<d>_off`); 60 tags, all with
+  `robust_keep_features = off` (collect_plans.py refuses any other).
 - Execution: 1 warm-up run, then the median of 5 EXPLAIN ANALYZE runs, 60 s timeout per run.
 - The database `~/robdp/data/par2qo-ep/pgdata` (port 55503), the one the error profiles were
   made on. Its statistics must not change: no ANALYZE. Each run compares the pg_stats
@@ -93,7 +98,17 @@ Every query must end `ok` with `same_plan` true (the plan with the loaded envelo
 with the rounds). `meta.json` records the binary, conf, parallel setting, profiles and queries;
 m8's plan collection must use the same ones (settings.py), or it stops.
 
-## Later: robust planners
+## m8's plans on the server
 
-`collect_plans.py --pg m8 --configs ...` adds a robust planner's plans to the same plan dict,
-loading the envelopes above, and `execute_plans.py` then executes only its new plans.
+After the envelopes. m8 loads each query's envelope from `envelopes/m8/` and stops if one is
+missing or was made with other settings; it never runs the envelope rounds. `plan_ms` is the
+planning time with the envelope loaded (1 warm-up, median of 5); the envelope's own time is
+`env_ms` in `envelopes/m8/index.jsonl`.
+
+```bash
+PER=2 bash m8_collect_plans.sh carver                # pilot: 2 queries per template, 60 tags
+bash m8_collect_plans.sh                             # all three workloads, one after the other
+python3 collect_plans.py --workload carver --pg m8 --status
+```
+
+`execute_plans.py` then executes only the plans not executed yet (later).
